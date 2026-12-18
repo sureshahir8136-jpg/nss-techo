@@ -1,0 +1,206 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && (
+        request.auth.token.email == 'sureshahir8136@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidSemester(val) {
+      return val in [
+        'Semester 1',
+        'Semester 2',
+        'Semester 3',
+        'Semester 4',
+        'Semester 5',
+        'Semester 6',
+        'Semester 7',
+        'Semester 8'
+      ];
+    }
+
+    function isValidInterestArea(val) {
+      return val in [
+        'Community Service & Outreach',
+        'Tree Plantation & Environment',
+        'Cleanliness & Civic Drives',
+        'Educational Awareness',
+        'Health & Blood Donation Awareness'
+      ];
+    }
+
+    function isValidApplicationStatus(val) {
+      return val in ['pending', 'reviewed', 'approved'];
+    }
+
+    function isValidVolunteerApplicationFields(data) {
+      return data.fullName is string
+        && data.fullName.size() >= 2
+        && data.fullName.size() <= 100
+        && data.email is string
+        && data.email.size() >= 5
+        && data.email.size() <= 120
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.department is string
+        && data.department.size() >= 2
+        && data.department.size() <= 100
+        && data.semester is string
+        && isValidSemester(data.semester)
+        && data.contactNumber is string
+        && data.contactNumber.size() >= 10
+        && data.contactNumber.size() <= 15
+        && data.contactNumber.matches('^[0-9+\\-\\s]{10,15}$')
+        && data.interestArea is string
+        && isValidInterestArea(data.interestArea)
+        && data.status is string
+        && isValidApplicationStatus(data.status);
+    }
+
+    function isValidVolunteerApplicationCreate(data) {
+      return data.keys().hasAll([
+          'fullName',
+          'email',
+          'department',
+          'semester',
+          'contactNumber',
+          'interestArea',
+          'status',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'fullName',
+          'email',
+          'department',
+          'semester',
+          'contactNumber',
+          'interestArea',
+          'status',
+          'createdAt'
+        ])
+        && isValidVolunteerApplicationFields(data)
+        && data.status == 'pending'
+        && data.createdAt == request.time;
+    }
+
+    function isValidVolunteerApplicationUpdate(data) {
+      return data.keys().hasAll([
+          'fullName',
+          'email',
+          'department',
+          'semester',
+          'contactNumber',
+          'interestArea',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'fullName',
+          'email',
+          'department',
+          'semester',
+          'contactNumber',
+          'interestArea',
+          'status',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidVolunteerApplicationFields(data)
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500))
+        && data.createdAt == existing().createdAt
+        && data.updatedAt == request.time;
+    }
+
+    function isValidContactMessageFields(data) {
+      return data.name is string
+        && data.name.size() >= 2
+        && data.name.size() <= 100
+        && data.email is string
+        && data.email.size() >= 5
+        && data.email.size() <= 120
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.subject is string
+        && data.subject.size() >= 2
+        && data.subject.size() <= 150
+        && data.message is string
+        && data.message.size() >= 10
+        && data.message.size() <= 2000
+        && data.status in ['new', 'resolved'];
+    }
+
+    function isValidContactMessageCreate(data) {
+      return data.keys().hasAll(['name', 'email', 'subject', 'message', 'status', 'createdAt'])
+        && data.keys().hasOnly(['name', 'email', 'subject', 'message', 'status', 'createdAt'])
+        && isValidContactMessageFields(data)
+        && data.status == 'new'
+        && data.createdAt == request.time;
+    }
+
+    function isValidContactMessageUpdate(data) {
+      return data.keys().hasAll(['name', 'email', 'subject', 'message', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'email', 'subject', 'message', 'status', 'createdAt', 'updatedAt'])
+        && isValidContactMessageFields(data)
+        && data.createdAt == existing().createdAt
+        && data.updatedAt == request.time;
+    }
+
+    // Student volunteer applications: public create with strict validation; PII read/manage strictly Admin-only
+    match /volunteerApplications/{applicationId} {
+      allow get: if isAdmin() && isValidId(applicationId);
+      allow list: if isAdmin();
+      allow create: if isValidId(applicationId) && isValidVolunteerApplicationCreate(incoming());
+      allow update: if isAdmin()
+        && isValidId(applicationId)
+        && isValidVolunteerApplicationUpdate(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(applicationId);
+    }
+
+    // Contact Us inquiries: public create with strict validation; PII read/manage strictly Admin-only
+    match /contactMessages/{messageId} {
+      allow get: if isAdmin() && isValidId(messageId);
+      allow list: if isAdmin();
+      allow create: if isValidId(messageId) && isValidContactMessageCreate(incoming());
+      allow update: if isAdmin()
+        && isValidId(messageId)
+        && isValidContactMessageUpdate(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(messageId);
+    }
+
+    // Admin allowlist: users may check only their own entry; no client writes
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+  }
+}

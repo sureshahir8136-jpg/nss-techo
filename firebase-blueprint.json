@@ -1,0 +1,173 @@
+{
+  "entities": {
+    "VolunteerApplication": {
+      "title": "VolunteerApplication",
+      "description": "Student volunteer registration record submitted through the Join NSS Techo form.",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "description": "Full name of the applying student.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Student email address.",
+          "minLength": 5,
+          "maxLength": 120,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "department": {
+          "type": "string",
+          "description": "Engineering department or branch at MSU Baroda.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "semester": {
+          "type": "string",
+          "description": "Current academic semester.",
+          "enum": [
+            "Semester 1",
+            "Semester 2",
+            "Semester 3",
+            "Semester 4",
+            "Semester 5",
+            "Semester 6",
+            "Semester 7",
+            "Semester 8"
+          ]
+        },
+        "contactNumber": {
+          "type": "string",
+          "description": "Student mobile or contact number.",
+          "minLength": 10,
+          "maxLength": 15,
+          "pattern": "^[0-9+\\-\\s]{10,15}$"
+        },
+        "interestArea": {
+          "type": "string",
+          "description": "Primary NSS volunteering vertical of interest.",
+          "enum": [
+            "Community Service & Outreach",
+            "Tree Plantation & Environment",
+            "Cleanliness & Civic Drives",
+            "Educational Awareness",
+            "Health & Blood Donation Awareness"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "description": "Review status managed by NSS Techo coordinators.",
+          "enum": ["pending", "reviewed", "approved"]
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional coordinator review notes.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the application was submitted."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when coordinator status or notes were updated."
+        }
+      },
+      "required": [
+        "fullName",
+        "email",
+        "department",
+        "semester",
+        "contactNumber",
+        "interestArea",
+        "status",
+        "createdAt"
+      ]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Inquiry submitted through the Contact Us page.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Sender full name.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Sender email address.",
+          "minLength": 5,
+          "maxLength": 120,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "subject": {
+          "type": "string",
+          "description": "Inquiry subject line.",
+          "minLength": 2,
+          "maxLength": 150
+        },
+        "message": {
+          "type": "string",
+          "description": "Message body.",
+          "minLength": 10,
+          "maxLength": 2000
+        },
+        "status": {
+          "type": "string",
+          "description": "Inquiry handling status.",
+          "enum": ["new", "resolved"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when message was submitted."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when status was updated."
+        }
+      },
+      "required": ["name", "email", "subject", "message", "status", "createdAt"]
+    },
+    "AdminProfile": {
+      "title": "AdminProfile",
+      "description": "Authorized NSS Techo coordinator UID allowlist entry.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["coordinator"]
+        }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/volunteerApplications/{applicationId}": {
+      "schema": { "$ref": "#/entities/VolunteerApplication" },
+      "description": "Stores student volunteer applications submitted via the Join NSS form."
+    },
+    "/contactMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Stores inquiries submitted via the Contact Us form."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminProfile" },
+      "description": "Authorized NSS Techo coordinators allowed to inspect and manage student records."
+    }
+  }
+}
